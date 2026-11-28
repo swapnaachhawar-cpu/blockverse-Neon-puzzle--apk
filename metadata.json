@@ -1,0 +1,6 @@
+{
+  "name": "Blockverse",
+  "description": "BLOCKVERSE: NEON PUZZLE — Original 10x10 neon block puzzle mobile game with daily challenges, combos, power-ups, level mode, custom skins, themes, achievements, and a reactive mascot.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Blockverse</string>
+
+    <!-- Production Google AdMob App ID (used in release builds; debug builds use Google's sample App ID) -->
+    <string name="admob_app_id">ca-app-pub-9194825305851134~3031480605</string>
+
+    <!-- Slot 1: First Rewarded Ad Unit ID (currently Google test ID — replace with your first live Rewarded Ad Unit ID before release) -->
+    <string name="admob_rewarded_ad_unit_id">ca-app-pub-3940256099942544/5224354917</string>
+
+    <!-- Slot 2: Second Rewarded Ad Unit ID for the Bonus Rewards section (debug builds automatically use Google's test ID) -->
+    <string name="admob_bonus_rewarded_ad_unit_id">ca-app-pub-9194825305851134/6254916457</string>
+</resources>

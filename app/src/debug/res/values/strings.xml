@@ -1,0 +1,8 @@
+<resources>
+    <!-- Official Google AdMob Sample App ID for debug/development builds -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+
+    <!-- Official Google Test Rewarded Ad Unit IDs for debug/development builds -->
+    <string name="admob_rewarded_ad_unit_id">ca-app-pub-3940256099942544/5224354917</string>
+    <string name="admob_bonus_rewarded_ad_unit_id">ca-app-pub-3940256099942544/5224354917</string>
+</resources>
