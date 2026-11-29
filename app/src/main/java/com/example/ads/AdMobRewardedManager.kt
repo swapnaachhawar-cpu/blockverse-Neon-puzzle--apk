@@ -25,9 +25,10 @@ import java.util.Collections
  * Modular dual-slot Google AdMob Rewarded Ads manager.
  *
  * Slots:
- * - "primary": Uses `R.string.admob_rewarded_ad_unit_id` for existing reward buttons.
- * - "bonus": Uses `R.string.admob_bonus_rewarded_ad_unit_id` (ca-app-pub-9194825305851134/6254916457)
- *            for the Bonus Rewards section.
+ * - "primary": Uses `R.string.admob_rewarded_ad_unit_id` (ca-app-pub-9194825305851134/6254916457 in Release)
+ *              for 100 Coins, Extra Life, Power-Ups, Special Skin, and Continue Game.
+ * - "bonus": Uses `R.string.admob_bonus_rewarded_ad_unit_id` (ca-app-pub-9194825305851134/6254916457 in Release)
+ *            for the Bonus Rewards section (200 Bonus Coins, Rare Power-Up, Daily Bonus, Revive).
  *
  * Debug builds (`BuildConfig.DEBUG`) automatically use Google's official sample App ID (via
  * `src/debug/res/values/strings.xml`) and official test Rewarded Ad Unit ID so development never
@@ -201,8 +202,10 @@ class AdMobRewardedManager(
   }
 
   fun isAdReady(adSlot: String = SLOT_PRIMARY): Boolean {
+    if (isDestroyed || isShowing) return false
     val slot = getSlot(adSlot)
-    return !isDestroyed && slot.rewardedAd != null && !isShowing
+    return slot.rewardedAd != null ||
+      slots.values.any { it.adUnitId == slot.adUnitId && it.rewardedAd != null }
   }
 
   fun loadRewardedAd(adSlot: String = SLOT_PRIMARY) {
@@ -309,7 +312,15 @@ class AdMobRewardedManager(
         return@post
       }
 
-      val ad = slot.rewardedAd
+      val ad = slot.rewardedAd ?: slots.values.firstOrNull {
+        it.slotKey != slot.slotKey && it.adUnitId == slot.adUnitId && it.rewardedAd != null
+      }?.let { siblingSlot ->
+        val cached = siblingSlot.rewardedAd
+        siblingSlot.rewardedAd = null
+        callbacks.onAdAvailabilityChanged(siblingSlot.slotKey, false)
+        loadRewardedAd(siblingSlot.slotKey)
+        cached
+      }
       if (ad != null) {
         presentLoadedAd(slot, ad, activity, rewardType, requestId)
         return@post
