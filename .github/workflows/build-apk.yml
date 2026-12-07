@@ -25,7 +25,56 @@ jobs:
           java-version: "21"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        shell: bash
+        run: |
+          set -e
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          mkdir -p "$SDK_ROOT"
+
+          find_sdkmanager() {
+            if [ -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+              echo "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+              return 0
+            fi
+            local found
+            found=$(find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1 || true)
+            if [ -n "$found" ] && [ -x "$found" ]; then
+              echo "$found"
+              return 0
+            fi
+            if command -v sdkmanager >/dev/null 2>&1; then
+              command -v sdkmanager
+              return 0
+            fi
+            return 1
+          }
+
+          if ! SDKMANAGER=$(find_sdkmanager); then
+            echo "Downloading Android command-line tools..."
+            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdline-tools.zip
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools-extract
+            mkdir -p "$SDK_ROOT/cmdline-tools"
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            mv /tmp/cmdline-tools-extract/cmdline-tools "$SDK_ROOT/cmdline-tools/latest"
+            rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-tools-extract
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          fi
+
+          echo "Using sdkmanager: $SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+
+          # Accept all Android SDK licenses non-interactively (ignore SIGPIPE from `yes`)
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
+
+          # Install required SDK components without requesting the deprecated 'tools' package
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          if "$SDKMANAGER" --sdk_root="$SDK_ROOT" --list 2>/dev/null | grep -qE "(^|[[:space:]])platforms;android-36\.1([[:space:]]|$)"; then
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-36.1"
+          fi
 
       - name: Prepare debug keystore
         run: |
