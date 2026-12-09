@@ -8,7 +8,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import com.example.BuildConfig
 import com.example.R
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
@@ -25,14 +24,10 @@ import java.util.Collections
  * Modular dual-slot Google AdMob Rewarded Ads manager.
  *
  * Slots:
- * - "primary": Uses `R.string.admob_rewarded_ad_unit_id` (ca-app-pub-9194825305851134/6254916457 in Release)
+ * - "primary": Uses `R.string.admob_rewarded_ad_unit_id` (ca-app-pub-9194825305851134/6254916457)
  *              for 100 Coins, Extra Life, Power-Ups, Special Skin, and Continue Game.
- * - "bonus": Uses `R.string.admob_bonus_rewarded_ad_unit_id` (ca-app-pub-9194825305851134/6254916457 in Release)
+ * - "bonus": Uses `R.string.admob_bonus_rewarded_ad_unit_id` (ca-app-pub-9194825305851134/6254916457)
  *            for the Bonus Rewards section (200 Bonus Coins, Rare Power-Up, Daily Bonus, Revive).
- *
- * Debug builds (`BuildConfig.DEBUG`) automatically use Google's official sample App ID (via
- * `src/debug/res/values/strings.xml`) and official test Rewarded Ad Unit ID so development never
- * generates invalid traffic or App ID / unit mismatches.
  */
 class AdMobRewardedManager(
   context: Context,
@@ -42,7 +37,6 @@ class AdMobRewardedManager(
     private const val TAG = "AdMobRewardedManager"
     const val SLOT_PRIMARY = "primary"
     const val SLOT_BONUS = "bonus"
-    private const val TEST_REWARDED_AD_UNIT_ID = "ca-app-pub-3940256099942544/5224354917"
     private const val LOAD_TIMEOUT_MS = 10_000L
     private const val MAX_AUTO_RETRIES = 3
     private const val RETRY_BASE_DELAY_MS = 3_000L
@@ -90,11 +84,11 @@ class AdMobRewardedManager(
   private val slots: Map<String, AdSlotState> = mapOf(
     SLOT_PRIMARY to AdSlotState(
       slotKey = SLOT_PRIMARY,
-      adUnitId = resolveUnitId(appContext.getString(R.string.admob_rewarded_ad_unit_id)),
+      adUnitId = appContext.getString(R.string.admob_rewarded_ad_unit_id),
     ),
     SLOT_BONUS to AdSlotState(
       slotKey = SLOT_BONUS,
-      adUnitId = resolveUnitId(appContext.getString(R.string.admob_bonus_rewarded_ad_unit_id)),
+      adUnitId = appContext.getString(R.string.admob_bonus_rewarded_ad_unit_id),
     ),
   )
 
@@ -106,10 +100,6 @@ class AdMobRewardedManager(
 
   private val consumedRequestIds: MutableSet<String> =
     Collections.synchronizedSet(mutableSetOf())
-
-  private fun resolveUnitId(releaseUnitId: String): String {
-    return if (BuildConfig.DEBUG) TEST_REWARDED_AD_UNIT_ID else releaseUnitId
-  }
 
   private fun getSlot(adSlot: String): AdSlotState {
     return slots[adSlot] ?: slots.getValue(SLOT_PRIMARY)
