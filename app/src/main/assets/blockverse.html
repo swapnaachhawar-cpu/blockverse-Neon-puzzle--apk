@@ -1402,7 +1402,7 @@
     <div class="scroll-list" id="achievements-list"></div>
   </section>
 
-  <!-- BONUS REWARDS SCREEN (SECOND ADMOB REWARDED AD UNIT) -->
+  <!-- BONUS REWARDS SCREEN (UNITY REWARDED PLACEMENT) -->
   <section id="screen-bonus" class="screen">
     <div class="sub-header">
       <button class="icon-btn" data-nav="menu">←</button>
@@ -3353,10 +3353,14 @@
   /* End Modal Controls */
   document.getElementById("btn-end-primary").addEventListener("click", () => {
     Sound.click();
+    const shouldShowInterstitial = Boolean(game && game.ended && !game.continuedWithAd);
     if (game && game.mode === "level" && game.ended && document.getElementById("end-stars").style.display === "block" && game.level.id < LEVELS.length) {
       startLevel(game.level.id + 1);
     } else {
       restartCurrentMode();
+    }
+    if (shouldShowInterstitial && window.AndroidBridge && window.AndroidBridge.showInterstitialAd) {
+      window.AndroidBridge.showInterstitialAd();
     }
   });
   document.getElementById("btn-end-home").addEventListener("click", () => {
@@ -3432,7 +3436,7 @@
       : "+150 Coins, +1 🔨 Smash & +1 🔀 Roll (Once/day)";
   }
 
-  /* ---------------- MODULAR GOOGLE ADMOB REWARDED ADS CONTROLLER ---------------- */
+  /* ---------------- MODULAR UNITY ADS REWARDED CONTROLLER ---------------- */
   let adPlaying = false;
   const AdRewardController = (() => {
     let pending = null;
@@ -3648,6 +3652,16 @@
         pending = null;
         Sound.resume();
         showToast(p.reason || "Ad is not available right now. Please try again later.");
+      }
+    };
+
+    window.onInterstitialLifecycle = event => {
+      if (event === "started") {
+        adPlaying = true;
+        Sound.suspend();
+      } else if (event === "closed") {
+        adPlaying = false;
+        Sound.resume();
       }
     };
 

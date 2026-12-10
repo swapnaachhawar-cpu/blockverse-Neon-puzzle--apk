@@ -11,12 +11,15 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Base64
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -24,24 +27,32 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.example.ads.AdMobRewardedManager
+import com.example.ads.UnityAdsManager
 import com.example.ui.theme.MyApplicationTheme
 import java.io.File
 import org.json.JSONObject
@@ -87,6 +98,17 @@ private fun BlockverseGameView(
 ) {
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
+  var isBannerLoaded by remember { mutableStateOf(false) }
+
+  val bannerContainer = remember {
+    FrameLayout(context).apply {
+      layoutParams = ViewGroup.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+      )
+      setBackgroundColor(AndroidColor.parseColor("#06091E"))
+    }
+  }
 
   val webView = remember {
     WebView(context).apply {
@@ -104,8 +126,6 @@ private fun BlockverseGameView(
       settings.apply {
         javaScriptEnabled = true
         domStorageEnabled = true
-        databaseEnabled = true
-        allowFileAccess = true
         useWideViewPort = true
         loadWithOverviewMode = true
         mediaPlaybackRequiresUserGesture = false
@@ -117,11 +137,11 @@ private fun BlockverseGameView(
     }
   }
 
-  val adManager = remember(webView) {
-    AdMobRewardedManager(
+  val adsManager = remember(webView) {
+    UnityAdsManager(
       context = context,
       callbacks =
-        object : AdMobRewardedManager.Listener {
+        object : UnityAdsManager.Listener {
           private fun emitJs(script: String) {
             webView.post { webView.evaluateJavascript(script, null) }
           }
@@ -206,36 +226,76 @@ private fun BlockverseGameView(
                 .toString()
             emitJs("window.onAdLifecycle && window.onAdLifecycle('unavailable', $payload);")
           }
+
+          override fun onInterstitialStarted() {
+            emitJs("window.onInterstitialLifecycle && window.onInterstitialLifecycle('started');")
+          }
+
+          override fun onInterstitialClosed() {
+            emitJs("window.onInterstitialLifecycle && window.onInterstitialLifecycle('closed');")
+          }
         },
-    ).apply { initialize() }
+    ).apply {
+      initialize()
+      attachBanner(
+        activity = activity,
+        onLoaded = { banner ->
+          bannerContainer.removeAllViews()
+          (banner.parent as? ViewGroup)?.removeView(banner)
+          val params = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER,
+          )
+          bannerContainer.addView(banner, params)
+          isBannerLoaded = true
+        },
+        onUnavailable = {
+          if (bannerContainer.childCount == 0) {
+            isBannerLoaded = false
+          }
+        },
+      )
+    }
   }
 
-  remember(webView, adManager) {
+  remember(webView, adsManager) {
     webView.webViewClient =
       object : WebViewClient() {
         override fun onPageFinished(view: WebView?, url: String?) {
           super.onPageFinished(view, url)
           val primaryPayload =
             JSONObject()
-              .put("adSlot", AdMobRewardedManager.SLOT_PRIMARY)
-              .put("isReady", adManager.isAdReady(AdMobRewardedManager.SLOT_PRIMARY))
+              .put("adSlot", UnityAdsManager.SLOT_PRIMARY)
+              .put("isReady", adsManager.isAdReady(UnityAdsManager.SLOT_PRIMARY))
               .toString()
           val bonusPayload =
             JSONObject()
-              .put("adSlot", AdMobRewardedManager.SLOT_BONUS)
-              .put("isReady", adManager.isAdReady(AdMobRewardedManager.SLOT_BONUS))
+              .put("adSlot", UnityAdsManager.SLOT_BONUS)
+              .put("isReady", adsManager.isAdReady(UnityAdsManager.SLOT_BONUS))
               .toString()
           view?.evaluateJavascript(
             "window.onAdStateChanged && (window.onAdStateChanged($primaryPayload), window.onAdStateChanged($bonusPayload));",
             null,
           )
         }
+
+        override fun onRenderProcessGone(
+          view: WebView?,
+          detail: RenderProcessGoneDetail?,
+        ): Boolean {
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && detail?.didCrash() == true) {
+            view?.loadUrl("file:///android_asset/blockverse.html")
+            return true
+          }
+          return super.onRenderProcessGone(view, detail)
+        }
       }
     webView.addJavascriptInterface(
       BlockverseBridge(
         context = context,
         activity = activity,
-        adManager = adManager,
+        adsManager = adsManager,
         onExit = onExitRequested,
       ),
       "AndroidBridge",
@@ -244,13 +304,13 @@ private fun BlockverseGameView(
     true
   }
 
-  DisposableEffect(lifecycleOwner, webView, adManager) {
+  DisposableEffect(lifecycleOwner, webView, adsManager) {
     val observer = LifecycleEventObserver { _, event ->
       when (event) {
         Lifecycle.Event.ON_PAUSE -> webView.onPause()
         Lifecycle.Event.ON_RESUME -> {
           webView.onResume()
-          adManager.onAppResumed()
+          adsManager.onAppResumed()
         }
         else -> Unit
       }
@@ -258,7 +318,8 @@ private fun BlockverseGameView(
     lifecycleOwner.lifecycle.addObserver(observer)
     onDispose {
       lifecycleOwner.lifecycle.removeObserver(observer)
-      adManager.destroy()
+      adsManager.destroy()
+      bannerContainer.removeAllViews()
       webView.stopLoading()
       webView.destroy()
     }
@@ -268,16 +329,34 @@ private fun BlockverseGameView(
     webView.evaluateJavascript("window.handleAndroidBack && window.handleAndroidBack();", null)
   }
 
-  AndroidView(
-    factory = { webView },
-    modifier = Modifier.fillMaxSize().testTag("blockverse_webview"),
-  )
+  Column(modifier = Modifier.fillMaxSize()) {
+    AndroidView(
+      factory = { webView },
+      modifier = Modifier.weight(1f).fillMaxWidth().testTag("blockverse_webview"),
+    )
+
+    if (isBannerLoaded) {
+      Box(
+        modifier = Modifier
+          .fillMaxWidth()
+          .height(52.dp)
+          .background(Color(0xFF06091E))
+          .testTag("unity_banner_container"),
+        contentAlignment = Alignment.Center,
+      ) {
+        AndroidView(
+          factory = { bannerContainer },
+          modifier = Modifier.fillMaxWidth().height(50.dp),
+        )
+      }
+    }
+  }
 }
 
 private class BlockverseBridge(
   private val context: Context,
   private val activity: Activity,
-  private val adManager: AdMobRewardedManager,
+  private val adsManager: UnityAdsManager,
   private val onExit: () -> Unit,
 ) {
   private val vibrator: Vibrator? by lazy {
@@ -291,29 +370,34 @@ private class BlockverseBridge(
   }
 
   @JavascriptInterface
-  fun isRewardedAdReady(): Boolean = adManager.isAdReady(AdMobRewardedManager.SLOT_PRIMARY)
+  fun isRewardedAdReady(): Boolean = adsManager.isAdReady(UnityAdsManager.SLOT_PRIMARY)
 
   @JavascriptInterface
-  fun isRewardedAdReadyForSlot(adSlot: String): Boolean = adManager.isAdReady(adSlot)
+  fun isRewardedAdReadyForSlot(adSlot: String): Boolean = adsManager.isAdReady(adSlot)
 
   @JavascriptInterface
   fun preloadRewardedAd() {
-    adManager.loadAllSlots()
+    adsManager.loadAllSlots()
   }
 
   @JavascriptInterface
   fun preloadRewardedAdSlot(adSlot: String) {
-    adManager.loadRewardedAd(adSlot)
+    adsManager.loadRewardedAd(adSlot)
   }
 
   @JavascriptInterface
   fun showRewardedAd(rewardType: String, requestId: String) {
-    adManager.showRewardedAd(activity, AdMobRewardedManager.SLOT_PRIMARY, rewardType, requestId)
+    adsManager.showRewardedAd(activity, UnityAdsManager.SLOT_PRIMARY, rewardType, requestId)
   }
 
   @JavascriptInterface
   fun showRewardedAdSlot(adSlot: String, rewardType: String, requestId: String) {
-    adManager.showRewardedAd(activity, adSlot, rewardType, requestId)
+    adsManager.showRewardedAd(activity, adSlot, rewardType, requestId)
+  }
+
+  @JavascriptInterface
+  fun showInterstitialAd() {
+    adsManager.showInterstitialAd(activity)
   }
 
   @JavascriptInterface

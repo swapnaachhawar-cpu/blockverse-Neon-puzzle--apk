@@ -1,12 +1,11 @@
 <resources>
     <string name="app_name">Blockverse</string>
 
-    <!-- Live Google AdMob App ID -->
-    <string name="admob_app_id">ca-app-pub-9194825305851134~3031480605</string>
+    <!-- Live Unity Ads Game ID -->
+    <string name="unity_game_id">800501439</string>
 
-    <!-- Live Rewarded Ad Unit ID (Blockverse::Neon Puzzle rewarded Ads) for primary reward placements -->
-    <string name="admob_rewarded_ad_unit_id">ca-app-pub-9194825305851134/6254916457</string>
-
-    <!-- Live Rewarded Ad Unit ID (Blockverse::Neon Puzzle rewarded Ads) for Bonus Rewards section -->
-    <string name="admob_bonus_rewarded_ad_unit_id">ca-app-pub-9194825305851134/6254916457</string>
+    <!-- Live Unity Ads Placement IDs -->
+    <string name="unity_banner_placement_id">BP_Banner_Android</string>
+    <string name="unity_interstitial_placement_id">BP_Interstitial_Android</string>
+    <string name="unity_rewarded_placement_id">BP_Rewarded_Android</string>
 </resources>
